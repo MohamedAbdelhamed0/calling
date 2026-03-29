@@ -13,6 +13,8 @@ class SignalingService {
 
   Stream<Map<String, dynamic>> get messages => _messageController.stream;
   String localUserId = '';
+  String localUserName = 'Unknown';
+  String localIp = '';
 
   Future<void> startServer() async {
     _server = await ServerSocket.bind(
@@ -24,9 +26,13 @@ class SignalingService {
   }
 
   void _handleClient(Socket client) {
+    _attachSocket(client);
+  }
+
+  void _attachSocket(Socket socket) {
     var buffer = '';
 
-    client.listen(
+    socket.listen(
       (List<int> data) {
         buffer += utf8.decode(data);
 
@@ -39,7 +45,7 @@ class SignalingService {
             final message = jsonDecode(messageStr) as Map<String, dynamic>;
 
             if (message.containsKey('fromId')) {
-              _connections[message['fromId'] as String] = client;
+              _connections[message['fromId'] as String] = socket;
             }
 
             _messageController.add(message);
@@ -49,15 +55,15 @@ class SignalingService {
         }
       },
       onDone: () {
-        _connections.removeWhere((_, Socket value) => value == client);
+        _connections.removeWhere((_, Socket value) => value == socket);
       },
       onError: (_) {
-        _connections.removeWhere((_, Socket value) => value == client);
+        _connections.removeWhere((_, Socket value) => value == socket);
       },
     );
   }
 
-  Future<void> sendMessage(
+  Future<bool> sendMessage(
     UserModel target,
     Map<String, dynamic> message,
   ) async {
@@ -65,16 +71,32 @@ class SignalingService {
       Socket? socket = _connections[target.id];
 
       if (socket == null) {
-        socket = await Socket.connect(target.ipAddress, signalingPort);
+        if (target.ipAddress.isEmpty) {
+          return false;
+        }
+
+        socket = await Socket.connect(
+          target.ipAddress,
+          target.port,
+          timeout: const Duration(seconds: 5),
+        );
         _connections[target.id] = socket;
+        _attachSocket(socket);
       }
 
-      message['fromId'] = localUserId;
-      final data = '${jsonEncode(message)}\n';
+      final payload = Map<String, dynamic>.from(message)
+        ..['fromId'] = localUserId
+        ..['fromName'] = localUserName
+        ..['fromIp'] = localIp
+        ..['fromPort'] = signalingPort;
+
+      final data = '${jsonEncode(payload)}\n';
       socket.write(data);
       await socket.flush();
+      return true;
     } catch (_) {
       _connections.remove(target.id);
+      return false;
     }
   }
 

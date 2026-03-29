@@ -4,14 +4,16 @@ import '../models/user_model.dart';
 
 class UserTile extends StatelessWidget {
   final UserModel user;
-  final VoidCallback onTap;
-  final VoidCallback onCall;
+  final VoidCallback? onTap;
+  final VoidCallback? onCall;
+  final bool isSelf;
 
   const UserTile({
     super.key,
     required this.user,
-    required this.onTap,
-    required this.onCall,
+    this.onTap,
+    this.onCall,
+    this.isSelf = false,
   });
 
   @override
@@ -26,7 +28,7 @@ class UserTile extends StatelessWidget {
             : colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          onTap: onTap,
+          onTap: isSelf ? null : onTap,
           borderRadius: BorderRadius.circular(12),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -110,15 +112,32 @@ class UserTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: onCall,
-                  icon: const Icon(Icons.call),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.all(12),
+                if (isSelf)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: colorScheme.primary.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      'This device',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    onPressed: onCall,
+                    icon: const Icon(Icons.call),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(12),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
